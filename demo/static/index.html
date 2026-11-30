@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>CloudDrive — локальный прототип</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M9 24h15a6 6 0 0 0 1-11.9A9 9 0 0 0 7.5 10a7 7 0 0 0 1.5 14Z" stroke="currentColor" stroke-width="2"/><path d="M16 22V12m-4 4 4-4 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div><p class="eyebrow">Файлы · события · идемпотентность</p><h1>CloudDrive <span>/ Локальный прототип</span></h1></div>
+      </div>
+      <div class="connection" id="connection"><span class="status-dot"></span><span id="connection-text">Подключение к стенду</span></div>
+    </header>
+
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+    <section class="flow-strip" aria-label="Порядок обработки файла">
+      <div class="flow-step"><span class="step-number">01</span><div><strong>Загрузка</strong><p>Файл и резерв квоты</p></div></div>
+      <span class="flow-arrow" aria-hidden="true">→</span>
+      <div class="flow-step"><span class="step-number">02</span><div><strong>Карантин</strong><p>Ожидание обработчика</p></div></div>
+      <span class="flow-arrow" aria-hidden="true">→</span>
+      <div class="flow-step"><span class="step-number">03</span><div><strong>Проверка</strong><p>Контроль SHA-256</p></div></div>
+      <span class="flow-arrow" aria-hidden="true">→</span>
+      <div class="flow-step"><span class="step-number">04</span><div><strong>Готовность</strong><p>Скачивание и ссылка</p></div></div>
+    </section>
+
+    <main class="workspace">
+      <section class="catalog-column" aria-label="Файлы и загрузка">
+        <div class="panel upload-panel">
+          <div class="panel-heading"><div><p class="eyebrow">01 / Добавление</p><h2>Загрузить файл</h2></div><span class="subtle-badge">до 5 МиБ</span></div>
+          <label class="drop-zone" id="drop-zone" for="file-input">
+            <input id="file-input" type="file" aria-describedby="upload-help selected-file">
+            <span class="upload-icon" aria-hidden="true">↑</span>
+            <strong>Выберите файл или перетащите сюда</strong>
+            <span id="upload-help">Настоящий файл сохраняется на локальном диске</span>
+          </label>
+          <div id="selected-file" class="selected-file">Файл ещё не выбран</div>
+          <div class="upload-actions"><button id="upload-button" class="button primary" disabled>Загрузить файл <span aria-hidden="true">↗</span></button><button id="repeat-request" class="button secondary" disabled>Повторить последний запрос</button></div>
+          <p class="request-note" id="request-note">Повтор запроса использует тот же файл и Idempotency-Key.</p>
+        </div>
+
+        <div class="panel catalog-panel">
+          <div class="panel-heading"><div><p class="eyebrow">02 / Хранилище</p><h2>Каталог файлов <span id="file-count" class="heading-count">0</span></h2></div><span class="mono tiny">GET /api/state</span></div>
+          <div id="files" class="files" aria-live="polite"><div class="empty-state"><span class="empty-icon" aria-hidden="true">□</span><h3>Пока нет файлов</h3><p>Загрузите файл, чтобы увидеть весь цикл обработки.</p></div></div>
+        </div>
+      </section>
+
+      <aside class="activity-column" aria-label="Состояние и события">
+        <section class="panel quota-panel">
+          <div class="panel-heading"><div><p class="eyebrow">Ресурсы</p><h2>Квота хранилища</h2></div><span id="quota-percent" class="quota-percent">—</span></div>
+          <div class="quota-track" role="img" id="quota-track" aria-label="Квота: данные загружаются"><div id="quota-used"></div><div id="quota-reserved"></div></div>
+          <div class="quota-summary"><strong id="quota-total">— / —</strong><span>занято и зарезервировано</span></div>
+          <div class="quota-legend"><span><i class="legend-square used"></i>Занято <strong id="used-value">—</strong></span><span><i class="legend-square reserved"></i>Резерв <strong id="reserved-value">—</strong></span></div>
+        </section>
+
+        <section class="panel worker-panel">
+          <div class="worker-title"><span id="worker-icon" class="worker-symbol" aria-hidden="true">↻</span><div><p class="eyebrow">Фоновый обработчик</p><h2 id="worker-status">Подключение…</h2></div></div>
+          <p id="worker-description" class="muted">Ожидаем состояние сервера.</p>
+          <button id="worker-toggle" class="button secondary full-width" disabled>Приостановить обработку</button>
+          <div class="worker-counters"><div><strong id="outbox-count">—</strong><span>в очереди Outbox</span></div><div><strong id="inbox-count">—</strong><span>обработано Inbox</span></div></div>
+        </section>
+
+        <section class="panel events-panel">
+          <div class="panel-heading"><div><p class="eyebrow">03 / Наблюдаемость</p><h2>Лента обработки</h2></div><span class="live-label"><span></span>LIVE</span></div>
+          <div class="events-toolbar"><button id="repeat-event" class="button text-button" disabled>Повторить событие <span aria-hidden="true">↺</span></button><span>защита от дублей</span></div>
+          <div id="events" class="events"><div class="events-empty">Здесь появятся реальные события сервера.</div></div>
+          <div class="events-bottom"><span id="updated-at">Обновление каждую секунду</span><button id="refresh-button" class="link-button">Обновить</button></div>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="app-footer">
+      <div><strong>Состав стенда</strong><p>Python HTTP <span>·</span> SQLite <span>·</span> локальные файлы <span>·</span> фоновый worker</p><p class="implementation-note">PostgreSQL, Ceph и Kafka из проектной архитектуры здесь не развёрнуты. Проверяется SHA-256; полноценного антивируса нет. Блокировка тестовых маркеров — демонстрационная.</p></div>
+      <button id="reset-button" class="link-button danger">Сбросить демоданные</button>
+    </footer>
+  </div>
+</body>
+</html>

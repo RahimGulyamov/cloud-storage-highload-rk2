@@ -1,8 +1,8 @@
 {
   "status": "PASS",
   "capacity_checks": 14,
-  "markdown_tables": 24,
-  "local_links_and_anchors": 20,
+  "markdown_tables": 25,
+  "local_links_and_anchors": 28,
   "sources": 22,
   "diagrams": [
     {
